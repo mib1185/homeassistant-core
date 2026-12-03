@@ -42,6 +42,9 @@ from homeassistant.util import dt as dt_util
 from . import (
     FritzDeviceClimateMock,
     FritzDeviceClimateWithoutTempSensorMock,
+    async_fire_requested_refresh,
+    capture_states,
+    change_on_update,
     set_devices,
     setup_config_entry,
 )
@@ -175,9 +178,17 @@ async def test_update_error(hass: HomeAssistant, fritz: Mock) -> None:
         "service_data",
         "expected_set_target_temperature_call_args",
         "expected_set_hkr_state_call_args",
+        "reported_target_temperature",
+        "expected_state",
     ),
     [
-        ({ATTR_TEMPERATURE: 23}, [call(23, True)], []),
+        (
+            {ATTR_TEMPERATURE: 23},
+            [call(23, True)],
+            [],
+            23,
+            (HVACMode.HEAT, 23),
+        ),
         (
             {
                 ATTR_HVAC_MODE: HVACMode.OFF,
@@ -185,6 +196,8 @@ async def test_update_error(hass: HomeAssistant, fritz: Mock) -> None:
             },
             [],
             [call("off", True)],
+            OFF_API_TEMPERATURE,
+            (HVACMode.OFF, None),
         ),
         (
             {
@@ -193,6 +206,8 @@ async def test_update_error(hass: HomeAssistant, fritz: Mock) -> None:
             },
             [call(23, True)],
             [],
+            23,
+            (HVACMode.HEAT, 23),
         ),
     ],
 )
@@ -202,6 +217,8 @@ async def test_set_temperature(
     service_data: dict,
     expected_set_target_temperature_call_args: list[_Call],
     expected_set_hkr_state_call_args: list[_Call],
+    reported_target_temperature: float,
+    expected_state: tuple[HVACMode, float | None],
 ) -> None:
     """Test setting temperature."""
     device = FritzDeviceClimateMock()
@@ -210,6 +227,12 @@ async def test_set_temperature(
     await setup_config_entry(
         hass, MOCK_CONFIG[DOMAIN][CONF_DEVICES][0], ENTITY_ID, device, fritz
     )
+    change_on_update(
+        fritz().update_devices,
+        device,
+        target_temperature=reported_target_temperature,
+    )
+    states = capture_states(hass, ENTITY_ID)
 
     await hass.services.async_call(
         CLIMATE_DOMAIN,
@@ -226,6 +249,12 @@ async def test_set_temperature(
     )
     assert device.set_hkr_state.call_count == len(expected_set_hkr_state_call_args)
     assert device.set_hkr_state.call_args_list == expected_set_hkr_state_call_args
+
+    await async_fire_requested_refresh(hass)
+    assert fritz().update_devices.call_count == 2
+    assert [(state.state, state.attributes[ATTR_TEMPERATURE]) for state in states] == [
+        expected_state
+    ]
 
 
 @pytest.mark.parametrize(

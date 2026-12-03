@@ -11,13 +11,28 @@ from syrupy.assertion import SnapshotAssertion
 from homeassistant.components.fritzbox.const import DOMAIN
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN, SwitchService
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import CONF_DEVICES, STATE_UNAVAILABLE, Platform, TargetKey
+from homeassistant.const import (
+    CONF_DEVICES,
+    STATE_OFF,
+    STATE_ON,
+    STATE_UNAVAILABLE,
+    Platform,
+    TargetKey,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from . import FritzDeviceSwitchMock, FritzTriggerMock, set_devices, setup_config_entry
+from . import (
+    FritzDeviceSwitchMock,
+    FritzTriggerMock,
+    async_fire_requested_refresh,
+    capture_states,
+    change_on_update,
+    set_devices,
+    setup_config_entry,
+)
 from .const import CONF_FAKE_NAME, MOCK_CONFIG
 
 SWITCH_ENTITY_ID = f"{SWITCH_DOMAIN}.{CONF_FAKE_NAME}"
@@ -50,9 +65,12 @@ async def test_setup(
 async def test_switch_turn_on(hass: HomeAssistant, fritz: Mock) -> None:
     """Test turn switch device on."""
     device = FritzDeviceSwitchMock()
+    device.switch_state = False
     await setup_config_entry(
         hass, MOCK_CONFIG[DOMAIN][CONF_DEVICES][0], device=device, fritz=fritz
     )
+    change_on_update(fritz().update_devices, device, switch_state=True)
+    states = capture_states(hass, SWITCH_ENTITY_ID)
 
     await hass.services.async_call(
         SWITCH_DOMAIN,
@@ -62,14 +80,21 @@ async def test_switch_turn_on(hass: HomeAssistant, fritz: Mock) -> None:
     )
     assert device.set_switch_state_on.call_count == 1
 
+    await async_fire_requested_refresh(hass)
+    assert fritz().update_devices.call_count == 2
+    assert [state.state for state in states] == [STATE_ON]
+
 
 async def test_switch_turn_off(hass: HomeAssistant, fritz: Mock) -> None:
     """Test turn switch device off."""
     device = FritzDeviceSwitchMock()
+    device.switch_state = True
 
     await setup_config_entry(
         hass, MOCK_CONFIG[DOMAIN][CONF_DEVICES][0], device=device, fritz=fritz
     )
+    change_on_update(fritz().update_devices, device, switch_state=False)
+    states = capture_states(hass, SWITCH_ENTITY_ID)
 
     await hass.services.async_call(
         SWITCH_DOMAIN,
@@ -79,6 +104,10 @@ async def test_switch_turn_off(hass: HomeAssistant, fritz: Mock) -> None:
     )
 
     assert device.set_switch_state_off.call_count == 1
+
+    await async_fire_requested_refresh(hass)
+    assert fritz().update_devices.call_count == 2
+    assert [state.state for state in states] == [STATE_OFF]
 
 
 async def test_switch_toggle_while_locked(hass: HomeAssistant, fritz: Mock) -> None:
@@ -215,12 +244,15 @@ async def test_discover_new_device(hass: HomeAssistant, fritz: Mock) -> None:
 async def test_activate_trigger(hass: HomeAssistant, fritz: Mock) -> None:
     """Test activating a FRITZ! trigger."""
     trigger = FritzTriggerMock()
+    trigger.active = False
     await setup_config_entry(
         hass,
         MOCK_CONFIG[DOMAIN][CONF_DEVICES][0],
         fritz=fritz,
         trigger=trigger,
     )
+    change_on_update(fritz().update_triggers, trigger, active=True)
+    states = capture_states(hass, TRIGGER_ENTITY_ID)
 
     await hass.services.async_call(
         SWITCH_DOMAIN,
@@ -230,16 +262,23 @@ async def test_activate_trigger(hass: HomeAssistant, fritz: Mock) -> None:
     )
     assert fritz().set_trigger_active.call_count == 1
 
+    await async_fire_requested_refresh(hass)
+    assert fritz().update_triggers.call_count == 2
+    assert [state.state for state in states] == [STATE_ON]
+
 
 async def test_deactivate_trigger(hass: HomeAssistant, fritz: Mock) -> None:
     """Test deactivating a FRITZ! trigger."""
     trigger = FritzTriggerMock()
+    trigger.active = True
     await setup_config_entry(
         hass,
         MOCK_CONFIG[DOMAIN][CONF_DEVICES][0],
         fritz=fritz,
         trigger=trigger,
     )
+    change_on_update(fritz().update_triggers, trigger, active=False)
+    states = capture_states(hass, TRIGGER_ENTITY_ID)
 
     await hass.services.async_call(
         SWITCH_DOMAIN,
@@ -248,3 +287,7 @@ async def test_deactivate_trigger(hass: HomeAssistant, fritz: Mock) -> None:
         True,
     )
     assert fritz().set_trigger_inactive.call_count == 1
+
+    await async_fire_requested_refresh(hass)
+    assert fritz().update_triggers.call_count == 2
+    assert [state.state for state in states] == [STATE_OFF]

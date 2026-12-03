@@ -64,14 +64,14 @@ class FritzboxSwitch(FritzBoxDeviceEntity, SwitchEntity):
         """Turn the switch on."""
         self.check_lock_state()
         await self.hass.async_add_executor_job(self.data.set_switch_state_on, True)
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()
 
     @override
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the switch off."""
         self.check_lock_state()
         await self.hass.async_add_executor_job(self.data.set_switch_state_off, True)
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()
 
     def check_lock_state(self) -> None:
         """Raise an Error if manual switching via FRITZ!Box is disabled."""
@@ -115,7 +115,7 @@ class FritzboxTrigger(FritzBoxEntity, SwitchEntity):
         await self.hass.async_add_executor_job(
             self.coordinator.fritz.set_trigger_active, self.ain
         )
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()
 
     @override
     async def async_turn_off(self, **kwargs: Any) -> None:
@@ -123,4 +123,4 @@ class FritzboxTrigger(FritzBoxEntity, SwitchEntity):
         await self.hass.async_add_executor_job(
             self.coordinator.fritz.set_trigger_inactive, self.ain
         )
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()

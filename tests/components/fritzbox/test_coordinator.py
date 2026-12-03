@@ -9,9 +9,9 @@ from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from requests.exceptions import ConnectionError, HTTPError
 
 from homeassistant.components.fritzbox.const import DOMAIN
-from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
+from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN, SwitchService
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import CONF_DEVICES
+from homeassistant.const import CONF_DEVICES, STATE_OFF, STATE_ON, TargetKey
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util.dt import utcnow
@@ -22,9 +22,14 @@ from . import (
     FritzDeviceSwitchMock,
     FritzEntityBaseMock,
     FritzTriggerMock,
+    async_fire_requested_refresh,
+    capture_states,
+    set_devices,
     setup_config_entry,
 )
 from .const import MOCK_CONFIG
+
+SWITCH_ENTITY_IDS = [f"{SWITCH_DOMAIN}.fake_switch_{index}" for index in range(3)]
 
 
 async def test_coordinator_update_after_reboot(
@@ -211,3 +216,53 @@ async def test_coordinator_has_triggers(
         hass, MOCK_CONFIG[DOMAIN][CONF_DEVICES][0], fritz=fritz, trigger=trigger
     )
     assert len(hass.states.async_all(SWITCH_DOMAIN)) == switch_entity_count
+
+
+async def test_coordinator_one_refresh_for_action_on_several_entities(
+    hass: HomeAssistant, fritz: Mock
+) -> None:
+    """Test an action on several entities causes one refresh with the new states."""
+    devices: list[Mock] = []
+    for index in range(3):
+        device = FritzDeviceSwitchMock()
+        device.ain = f"fake ain {index}"
+        device.device_and_unit_id = (device.ain, None)
+        device.name = f"fake_switch_{index}"
+        device.switch_state = False
+        devices.append(device)
+    set_devices(fritz, devices=devices)
+
+    # Like pyfritzhome, change the devices in place to what the FRITZ!Box reports
+    def _update_devices(ignore_removed: bool) -> None:
+        for device in devices:
+            device.switch_state = device.set_switch_state_on.called
+
+    fritz().update_devices.side_effect = _update_devices
+
+    await setup_config_entry(hass, MOCK_CONFIG[DOMAIN][CONF_DEVICES][0])
+    assert fritz().update_devices.call_count == 1
+    for entity_id in SWITCH_ENTITY_IDS:
+        assert hass.states.get(entity_id).state == STATE_OFF
+
+    entity_states = {
+        entity_id: capture_states(hass, entity_id) for entity_id in SWITCH_ENTITY_IDS
+    }
+
+    await hass.services.async_call(
+        SWITCH_DOMAIN,
+        SwitchService.TURN_ON,
+        {TargetKey.ENTITY_ID: SWITCH_ENTITY_IDS},
+        blocking=True,
+    )
+    await async_fire_requested_refresh(hass)
+
+    assert fritz().update_devices.call_count == 2
+    for device in devices:
+        assert device.set_switch_state_on.call_count == 1
+    for states in entity_states.values():
+        assert [state.state for state in states] == [STATE_ON]
+
+    # No second refresh is pending until the next regular update
+    async_fire_time_changed(hass, utcnow() + timedelta(seconds=20))
+    await hass.async_block_till_done()
+    assert fritz().update_devices.call_count == 2

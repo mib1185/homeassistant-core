@@ -13,9 +13,12 @@ from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, CONF_VE
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.debounce import Debouncer
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import DOMAIN, LOGGER
+
+REQUEST_REFRESH_COOLDOWN = 1.0
 
 type FritzboxConfigEntry = ConfigEntry[FritzboxDataUpdateCoordinator]
 
@@ -47,6 +50,13 @@ class FritzboxDataUpdateCoordinator(DataUpdateCoordinator[FritzboxCoordinatorDat
             config_entry=config_entry,
             name=config_entry.entry_id,
             update_interval=timedelta(seconds=30),
+            request_refresh_debouncer=Debouncer(
+                hass,
+                LOGGER,
+                cooldown=REQUEST_REFRESH_COOLDOWN,
+                # Let an action on several entities share one refresh
+                immediate=False,
+            ),
         )
 
         self.new_devices: set[str] = set()

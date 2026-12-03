@@ -76,13 +76,13 @@ class FritzboxCover(FritzBoxDeviceEntity, CoverEntity):
     async def async_open_cover(self, **kwargs: Any) -> None:
         """Open the cover."""
         await self.hass.async_add_executor_job(self.data.set_blind_open, True)
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()
 
     @override
     async def async_close_cover(self, **kwargs: Any) -> None:
         """Close the cover."""
         await self.hass.async_add_executor_job(self.data.set_blind_close, True)
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()
 
     @override
     async def async_set_cover_position(self, **kwargs: Any) -> None:
@@ -97,4 +97,4 @@ class FritzboxCover(FritzBoxDeviceEntity, CoverEntity):
     async def async_stop_cover(self, **kwargs: Any) -> None:
         """Stop the cover."""
         await self.hass.async_add_executor_job(self.data.set_blind_stop, True)
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()

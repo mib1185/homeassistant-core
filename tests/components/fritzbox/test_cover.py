@@ -7,9 +7,11 @@ from pytest_homeassistant.common import async_fire_time_changed, snapshot_platfo
 from syrupy.assertion import SnapshotAssertion
 
 from homeassistant.components.cover import (
+    ATTR_CURRENT_POSITION,
     DOMAIN as COVER_DOMAIN,
     CoverService,
     CoverServiceArgument,
+    CoverState,
 )
 from homeassistant.components.fritzbox.const import DOMAIN
 from homeassistant.config_entries import ConfigEntryState
@@ -21,6 +23,9 @@ from homeassistant.util import dt as dt_util
 from . import (
     FritzDeviceCoverMock,
     FritzDeviceCoverUnknownPositionMock,
+    async_fire_requested_refresh,
+    capture_states,
+    change_on_update,
     set_devices,
     setup_config_entry,
 )
@@ -61,27 +66,45 @@ async def test_unknown_position(hass: HomeAssistant, fritz: Mock) -> None:
 async def test_open_cover(hass: HomeAssistant, fritz: Mock) -> None:
     """Test opening the cover."""
     device = FritzDeviceCoverMock()
+    device.levelpercentage = 100
     await setup_config_entry(
         hass, MOCK_CONFIG[DOMAIN][CONF_DEVICES][0], ENTITY_ID, device, fritz
     )
+    change_on_update(fritz().update_devices, device, levelpercentage=0)
+    states = capture_states(hass, ENTITY_ID)
 
     await hass.services.async_call(
         COVER_DOMAIN, CoverService.OPEN, {TargetKey.ENTITY_ID: ENTITY_ID}, True
     )
     assert device.set_blind_open.call_count == 1
 
+    await async_fire_requested_refresh(hass)
+    assert fritz().update_devices.call_count == 2
+    assert [
+        (state.state, state.attributes[ATTR_CURRENT_POSITION]) for state in states
+    ] == [(CoverState.OPEN, 100)]
+
 
 async def test_close_cover(hass: HomeAssistant, fritz: Mock) -> None:
     """Test closing the device."""
     device = FritzDeviceCoverMock()
+    device.levelpercentage = 0
     await setup_config_entry(
         hass, MOCK_CONFIG[DOMAIN][CONF_DEVICES][0], ENTITY_ID, device, fritz
     )
+    change_on_update(fritz().update_devices, device, levelpercentage=100)
+    states = capture_states(hass, ENTITY_ID)
 
     await hass.services.async_call(
         COVER_DOMAIN, CoverService.CLOSE, {TargetKey.ENTITY_ID: ENTITY_ID}, True
     )
     assert device.set_blind_close.call_count == 1
+
+    await async_fire_requested_refresh(hass)
+    assert fritz().update_devices.call_count == 2
+    assert [
+        (state.state, state.attributes[ATTR_CURRENT_POSITION]) for state in states
+    ] == [(CoverState.CLOSED, 0)]
 
 
 async def test_set_position_cover(hass: HomeAssistant, fritz: Mock) -> None:
@@ -103,14 +126,23 @@ async def test_set_position_cover(hass: HomeAssistant, fritz: Mock) -> None:
 async def test_stop_cover(hass: HomeAssistant, fritz: Mock) -> None:
     """Test stopping the device."""
     device = FritzDeviceCoverMock()
+    device.levelpercentage = 100
     await setup_config_entry(
         hass, MOCK_CONFIG[DOMAIN][CONF_DEVICES][0], ENTITY_ID, device, fritz
     )
+    change_on_update(fritz().update_devices, device, levelpercentage=40)
+    states = capture_states(hass, ENTITY_ID)
 
     await hass.services.async_call(
         COVER_DOMAIN, CoverService.STOP, {TargetKey.ENTITY_ID: ENTITY_ID}, True
     )
     assert device.set_blind_stop.call_count == 1
+
+    await async_fire_requested_refresh(hass)
+    assert fritz().update_devices.call_count == 2
+    assert [
+        (state.state, state.attributes[ATTR_CURRENT_POSITION]) for state in states
+    ] == [(CoverState.OPEN, 60)]
 
 
 async def test_discover_new_device(hass: HomeAssistant, fritz: Mock) -> None:

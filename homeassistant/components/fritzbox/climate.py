@@ -129,7 +129,7 @@ class FritzboxThermostat(FritzBoxDeviceEntity, ClimateEntity):
     async def async_set_hkr_state(self, hkr_state: str) -> None:
         """Set the state of the climate."""
         await self.hass.async_add_executor_job(self.data.set_hkr_state, hkr_state, True)
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()
 
     @override
     async def async_set_temperature(self, **kwargs: Any) -> None:
@@ -143,7 +143,7 @@ class FritzboxThermostat(FritzBoxDeviceEntity, ClimateEntity):
             await self.hass.async_add_executor_job(
                 self.data.set_target_temperature, target_temp, True
             )
-            await self.coordinator.async_refresh()
+            await self.coordinator.async_request_refresh()
         else:
             return
 

@@ -64,7 +64,7 @@ class FritzBoxTemplate(FritzBoxEntity, ButtonEntity):
     async def async_press(self) -> None:
         """Apply template and refresh."""
         await self.hass.async_add_executor_job(self.apply_template)
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()
 
     def apply_template(self) -> None:
         """Use Fritzhome to apply the template via ain."""

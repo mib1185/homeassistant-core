@@ -1,12 +1,22 @@
 """Tests for the AVM Fritz!Box integration."""
 
+from datetime import timedelta
 from typing import Any
 from unittest.mock import Mock
 
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from homeassistant.components.fritzbox.const import DOMAIN
-from homeassistant.core import HomeAssistant
+from homeassistant.components.fritzbox.coordinator import REQUEST_REFRESH_COOLDOWN
+from homeassistant.core import (
+    Event,
+    EventStateChangedData,
+    HomeAssistant,
+    State,
+    callback,
+)
+from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_FAKE_AIN,
@@ -60,6 +70,36 @@ def set_devices(
 
     if triggers is not None:
         fritz().get_triggers.return_value = triggers
+
+
+def change_on_update(update: Mock, entity: Mock, **attributes: Any) -> None:
+    """Change the entity in place on the next update, like pyfritzhome does."""
+
+    def _update(ignore_removed: bool) -> None:
+        for name, value in attributes.items():
+            setattr(entity, name, value)
+
+    update.side_effect = _update
+
+
+def capture_states(hass: HomeAssistant, entity_id: str) -> list[State | None]:
+    """Return a list that collects every new state of the entity."""
+    states: list[State | None] = []
+
+    @callback
+    def _capture(event: Event[EventStateChangedData]) -> None:
+        states.append(event.data["new_state"])
+
+    async_track_state_change_event(hass, entity_id, _capture)
+    return states
+
+
+async def async_fire_requested_refresh(hass: HomeAssistant) -> None:
+    """Fire the refresh that entity actions request."""
+    async_fire_time_changed(
+        hass, dt_util.utcnow() + timedelta(seconds=REQUEST_REFRESH_COOLDOWN)
+    )
+    await hass.async_block_till_done()
 
 
 class FritzEntityBaseMock(Mock):

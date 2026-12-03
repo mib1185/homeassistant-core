@@ -162,10 +162,10 @@ class FritzboxLight(FritzBoxDeviceEntity, LightEntity):
             )
 
         await self.hass.async_add_executor_job(self.data.set_state_on, True)
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()
 
     @override
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the light off."""
         await self.hass.async_add_executor_job(self.data.set_state_off, True)
-        await self.coordinator.async_refresh()
+        await self.coordinator.async_request_refresh()

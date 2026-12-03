@@ -3,23 +3,32 @@
 from datetime import timedelta
 from unittest.mock import Mock, call, patch
 
+import pytest
 from pytest_homeassistant.common import async_fire_time_changed, snapshot_platform
 from requests.exceptions import HTTPError
 from syrupy.assertion import SnapshotAssertion
 
 from homeassistant.components.fritzbox.const import COLOR_MODE, COLOR_TEMP_MODE, DOMAIN
 from homeassistant.components.light import (
+    ATTR_COLOR_TEMP_KELVIN,
     DOMAIN as LIGHT_DOMAIN,
     LightService,
     LightServiceArgument,
 )
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import CONF_DEVICES, Platform, TargetKey
+from homeassistant.const import CONF_DEVICES, STATE_OFF, STATE_ON, Platform, TargetKey
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from . import FritzDeviceLightMock, set_devices, setup_config_entry
+from . import (
+    FritzDeviceLightMock,
+    async_fire_requested_refresh,
+    capture_states,
+    change_on_update,
+    set_devices,
+    setup_config_entry,
+)
 from .const import CONF_FAKE_NAME, MOCK_CONFIG
 
 ENTITY_ID = f"{LIGHT_DOMAIN}.{CONF_FAKE_NAME}"
@@ -120,6 +129,7 @@ async def test_setup_color(
 async def test_turn_on(hass: HomeAssistant, fritz: Mock) -> None:
     """Test turn device on."""
     device = FritzDeviceLightMock()
+    device.state = False
     device.get_color_temps.return_value = [2700, 6500]
     device.get_colors.return_value = {
         "Red": [("100", "70", "10"), ("100", "50", "10"), ("100", "30", "10")]
@@ -127,6 +137,8 @@ async def test_turn_on(hass: HomeAssistant, fritz: Mock) -> None:
     assert await setup_config_entry(
         hass, MOCK_CONFIG[DOMAIN][CONF_DEVICES][0], ENTITY_ID, device, fritz
     )
+    change_on_update(fritz().update_devices, device, state=True, color_temp=3000)
+    states = capture_states(hass, ENTITY_ID)
 
     await hass.services.async_call(
         LIGHT_DOMAIN,
@@ -143,6 +155,12 @@ async def test_turn_on(hass: HomeAssistant, fritz: Mock) -> None:
     assert device.set_color_temp.call_count == 1
     assert device.set_color_temp.call_args_list == [call(3000, 0, True)]
     assert device.set_level.call_args_list == [call(100, True)]
+
+    await async_fire_requested_refresh(hass)
+    assert fritz().update_devices.call_count == 2
+    assert [
+        (state.state, state.attributes[ATTR_COLOR_TEMP_KELVIN]) for state in states
+    ] == [(STATE_ON, 3000)]
 
 
 async def test_turn_on_color(hass: HomeAssistant, fritz: Mock) -> None:
@@ -208,9 +226,19 @@ async def test_turn_on_color_no_fullcolorsupport(
     assert device.set_color.call_args_list == [call((100, 70), 0, True)]
 
 
-async def test_turn_off(hass: HomeAssistant, fritz: Mock) -> None:
+@pytest.mark.parametrize(
+    ("is_on", "expected_states"),
+    [
+        pytest.param(True, [STATE_OFF], id="on"),
+        pytest.param(False, [], id="already_off"),
+    ],
+)
+async def test_turn_off(
+    hass: HomeAssistant, fritz: Mock, is_on: bool, expected_states: list[str]
+) -> None:
     """Test turn device off."""
     device = FritzDeviceLightMock()
+    device.state = is_on
     device.get_color_temps.return_value = [2700, 6500]
     device.get_colors.return_value = {
         "Red": [("100", "70", "10"), ("100", "50", "10"), ("100", "30", "10")]
@@ -218,10 +246,24 @@ async def test_turn_off(hass: HomeAssistant, fritz: Mock) -> None:
     assert await setup_config_entry(
         hass, MOCK_CONFIG[DOMAIN][CONF_DEVICES][0], ENTITY_ID, device, fritz
     )
+
+    def _set_state_off(wait: bool) -> None:
+        # pyfritzhome sets the state in place to True, also when turning off
+        device.state = True
+
+    device.set_state_off.side_effect = _set_state_off
+    change_on_update(fritz().update_devices, device, state=False)
+    states = capture_states(hass, ENTITY_ID)
+
     await hass.services.async_call(
         LIGHT_DOMAIN, LightService.TURN_OFF, {TargetKey.ENTITY_ID: ENTITY_ID}, True
     )
     assert device.set_state_off.call_count == 1
+
+    await async_fire_requested_refresh(hass)
+    assert fritz().update_devices.call_count == 2
+    assert [state.state for state in states] == expected_states
+    assert hass.states.get(ENTITY_ID).state == STATE_OFF
 
 
 async def test_update(hass: HomeAssistant, fritz: Mock) -> None:

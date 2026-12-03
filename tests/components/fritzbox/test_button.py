@@ -14,7 +14,12 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.util import dt as dt_util
 
-from . import FritzEntityBaseMock, set_devices, setup_config_entry
+from . import (
+    FritzEntityBaseMock,
+    async_fire_requested_refresh,
+    set_devices,
+    setup_config_entry,
+)
 from .const import CONF_FAKE_NAME, MOCK_CONFIG
 
 ENTITY_ID = f"{BUTTON_DOMAIN}.{CONF_FAKE_NAME}"
@@ -54,6 +59,10 @@ async def test_apply_template(hass: HomeAssistant, fritz: Mock) -> None:
         True,
     )
     assert fritz().apply_template.call_count == 1
+
+    await async_fire_requested_refresh(hass)
+    assert fritz().update_devices.call_count == 2
+    assert fritz().update_templates.call_count == 2
 
 
 async def test_discover_new_device(hass: HomeAssistant, fritz: Mock) -> None:
