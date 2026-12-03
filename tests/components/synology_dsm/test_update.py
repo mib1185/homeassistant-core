@@ -88,6 +88,11 @@ def mock_dsm(mock_packages: dict[str, SynoPackage]) -> Generator[MagicMock]:
         dsm.apis = PACKAGE_APIS
         dsm.login = AsyncMock(return_value=True)
         dsm.update = AsyncMock(return_value=True)
+        dsm.external_usb.update = AsyncMock(return_value=True)
+        dsm.security.update = AsyncMock(return_value=True)
+        dsm.storage.update = AsyncMock(return_value=True)
+        dsm.system.update = AsyncMock(return_value=True)
+        dsm.utilisation.update = AsyncMock(return_value=True)
         dsm.upgrade = Mock(
             available_version=None,
             available_version_details=None,

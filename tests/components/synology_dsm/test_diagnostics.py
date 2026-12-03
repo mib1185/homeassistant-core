@@ -34,6 +34,9 @@ def mock_dsm_with_usb():
         dsm.update = AsyncMock(return_value=True)
 
         dsm.surveillance_station.update = AsyncMock(return_value=True)
+        dsm.security.update = AsyncMock(return_value=True)
+        dsm.storage.update = AsyncMock(return_value=True)
+        dsm.system.update = AsyncMock(return_value=True)
         dsm.upgrade = Mock(
             update_available=False,
             available_version=None,

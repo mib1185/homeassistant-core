@@ -41,5 +41,10 @@ def fixture_dsm():
         dsm.hardware = mock_dsm_hardware()
         dsm.surveillance_station.update = AsyncMock(return_value=True)
         dsm.upgrade.update = AsyncMock(return_value=True)
+        dsm.external_usb.update = AsyncMock(return_value=True)
+        dsm.security.update = AsyncMock(return_value=True)
+        dsm.storage.update = AsyncMock(return_value=True)
+        dsm.system.update = AsyncMock(return_value=True)
+        dsm.utilisation.update = AsyncMock(return_value=True)
         dsm.file = AsyncMock(get_shared_folders=AsyncMock(return_value=None))
     return dsm

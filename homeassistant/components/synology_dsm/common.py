@@ -147,8 +147,8 @@ class SynoApi:
         )
         await self.async_login()
 
+        # Fetched by the library during login
         self.information = self.dsm.information
-        await self.information.update()
 
         # check if surveillance station is used
         self._with_surveillance_station = bool(
@@ -238,8 +238,15 @@ class SynoApi:
 
         await self._fetch_device_configuration()
 
+        # The other APIs were fetched during login or by the checks above
         try:
-            await self._update()
+            await asyncio.gather(
+                self.dsm.external_usb.update(),
+                self.dsm.security.update(),
+                self.dsm.storage.update(),
+                self.dsm.system.update(),
+                self.dsm.utilisation.update(),
+            )
         except SYNOLOGY_CONNECTION_EXCEPTIONS as err:
             LOGGER.debug(
                 "Connection error during setup of '%s' with exception: %s",

@@ -168,6 +168,9 @@ def mock_controller_service_with_filestation():
 
         dsm.surveillance_station.update = AsyncMock(return_value=True)
         dsm.upgrade.update = AsyncMock(return_value=True)
+        dsm.external_usb.update = AsyncMock(return_value=True)
+        dsm.security.update = AsyncMock(return_value=True)
+        dsm.system.update = AsyncMock(return_value=True)
         dsm.utilisation = Mock(cpu_user_load=1, update=AsyncMock(return_value=True))
         dsm.network = Mock(
             update=AsyncMock(return_value=True), macs=MACS, hostname=HOST

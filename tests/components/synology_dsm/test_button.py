@@ -44,6 +44,11 @@ def mock_dsm() -> Generator[MagicMock]:
         dsm.information = mock_dsm_information()
         dsm.surveillance_station.update = AsyncMock(return_value=True)
         dsm.upgrade.update = AsyncMock(return_value=True)
+        dsm.external_usb.update = AsyncMock(return_value=True)
+        dsm.security.update = AsyncMock(return_value=True)
+        dsm.storage.update = AsyncMock(return_value=True)
+        dsm.system.update = AsyncMock(return_value=True)
+        dsm.utilisation.update = AsyncMock(return_value=True)
         dsm.file = Mock(get_shared_folders=AsyncMock(return_value=None))
         yield dsm
 

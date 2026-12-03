@@ -112,7 +112,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: SynologyDSMConfigEntry) 
     coordinator_cameras: SynologyDSMCameraUpdateCoordinator | None = None
     if api.surveillance_station is not None:
         coordinator_cameras = SynologyDSMCameraUpdateCoordinator(hass, entry, api)
-        await coordinator_cameras.async_config_entry_first_refresh()
+        # Cameras were fetched by the permission check in api.async_setup
+        coordinator_cameras.async_set_updated_data(
+            {
+                "cameras": {
+                    camera.id: camera
+                    for camera in api.surveillance_station.get_all_cameras()
+                }
+            }
+        )
 
     coordinator_switches: SynologyDSMSwitchUpdateCoordinator | None = None
     if (

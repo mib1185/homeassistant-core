@@ -39,6 +39,10 @@ def mock_dsm() -> MagicMock:
         dsm.update = AsyncMock(return_value=True)
         dsm.surveillance_station.update = AsyncMock(return_value=True)
         dsm.upgrade.update = AsyncMock(return_value=True)
+        dsm.external_usb.update = AsyncMock(return_value=True)
+        dsm.security.update = AsyncMock(return_value=True)
+        dsm.storage.update = AsyncMock(return_value=True)
+        dsm.utilisation.update = AsyncMock(return_value=True)
         dsm.network = Mock(
             update=AsyncMock(return_value=True), macs=MACS, hostname=HOST
         )
@@ -49,6 +53,7 @@ def mock_dsm() -> MagicMock:
         dsm.system = Mock(
             reboot=AsyncMock(return_value=True),
             shutdown=AsyncMock(return_value=True),
+            update=AsyncMock(return_value=True),
         )
         yield dsm
 
