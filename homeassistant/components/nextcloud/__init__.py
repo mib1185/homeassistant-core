@@ -65,8 +65,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: NextcloudConfigEntry) ->
         ncm,
         entry,
     )
-
-    await coordinator.async_config_entry_first_refresh()
+    coordinator.async_set_initial_data()
 
     entry.runtime_data = coordinator
 

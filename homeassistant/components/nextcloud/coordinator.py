@@ -7,7 +7,7 @@ from nextcloudmonitor import NextcloudMonitor, NextcloudMonitorError
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_URL
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import DEFAULT_SCAN_INTERVAL
@@ -68,6 +68,11 @@ class NextcloudDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 result[f"{key_path}{key}"] = value
                 leaf = False
         return result
+
+    @callback
+    def async_set_initial_data(self) -> None:
+        """Set the data NextcloudMonitor already fetched when it was created."""
+        self.async_set_updated_data(self._get_data_points(self.ncm.data))
 
     @override
     async def _async_update_data(self) -> dict[str, Any]:
